@@ -100,6 +100,17 @@ func (s *OfflineService) Process(ctx context.Context) {
 func (s *OfflineService) processOne(ctx context.Context, e *OfflineEvent) {
 	maxAttempts := s.c.Config.OfflineMaxRetry + 1
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		// A cancelled replay context (e.g. shutdown) must not deliver any
+		// buffered event: with the platform half-down the dispatcher could
+		// not tell delivered events apart from pending ones, and the side
+		// effects (fire orders, tracks) would be produced against a
+		// half-running system. Leave the event pending so a later replay
+		// delivers it exactly once.
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
 		err := s.transmit(e)
 		s.mu.Lock()
 		if err == nil {

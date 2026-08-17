@@ -100,6 +100,9 @@ func (s *OfflineService) Process(ctx context.Context) {
 func (s *OfflineService) processOne(ctx context.Context, e *OfflineEvent) {
 	maxAttempts := s.c.Config.OfflineMaxRetry + 1
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return
+		}
 		err := s.transmit(e)
 		s.mu.Lock()
 		if err == nil {
